@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klaim Voucher ESI 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{--plum:#3C1A5B;--violet:#7A429D;--aksen:#CA68FF;--lav:#F4EAFF;--ok:#1E8E3E;--no:#C62828;--warn:#B26A00}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Poppins,Arial,sans-serif;background:var(--lav);color:#222}
+  header{background:var(--plum);color:#fff;padding:14px 16px}
+  header h1{font-size:17px;margin:0}
+  header p{margin:2px 0 0;font-size:12px;opacity:.85}
+  main{padding:16px;max-width:520px;margin:auto}
+  .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(60,26,91,.12)}
+  .kode{font-size:26px;font-weight:700;letter-spacing:2px;color:var(--plum);text-align:center}
+  .status{font-size:22px;font-weight:700;text-align:center;padding:18px;border-radius:12px;color:#fff;margin-top:12px}
+  .VALID{background:var(--ok)} .DOBEL,.PINSALAH{background:var(--no)} .TIDAKDIKENAL{background:var(--warn)}
+  .muted{font-size:13px;color:#555;text-align:center}
+  button{width:100%;padding:15px;border:0;border-radius:12px;background:var(--violet);color:#fff;font:600 17px Poppins,Arial;margin-top:12px}
+  button:disabled{opacity:.5}
+  select,input{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font:15px Poppins,Arial;margin-top:8px}
+  a{color:var(--violet)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .qr{background:#fff;border-radius:12px;padding:10px;text-align:center;font-size:12px}
+  .qr div{display:flex;justify-content:center;margin-bottom:6px}
+</style>
+<script>
+/* Versi mandiri: halaman ini di-hosting di luar Google, data lewat Apps Script */
+var API_URL = 'https://script.google.com/macros/s/AKfycbxJsTLt_jHUxDcV1NqsCmInDEnk2RJVEtm2KJAVZ-CLG0duwDFBYgfw2ieeVf_7V79F-A/exec';
+function panggil(aksi, args) {
+  return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ aksi: aksi, args: args }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Gagal'); return j.hasil; });
+}
+window.google = { script: { get run() {
+  var ok = null, fail = null, p;
+  p = new Proxy({}, { get: function (t, n) {
+    if (n === 'withSuccessHandler') return function (f) { ok = f; return p; };
+    if (n === 'withFailureHandler') return function (f) { fail = f; return p; };
+    return function () { var a = Array.prototype.slice.call(arguments);
+      panggil(n, a).then(function (h) { if (ok) ok(h); }, function (e) { if (fail) fail(e); else console.error(e); }); };
+  } });
+  return p;
+} } };
+</script>
+</head>
+<body>
+<header><h1>Klaim Voucher – Employee Survey 2026</h1><p id="picinfo">Petugas: –</p></header>
+<main>
+  <div id="login" class="card" style="display:none">
+    <b>Masuk sebagai PIC / petugas</b>
+    <select id="nama"></select>
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN 4 digit">
+    <button onclick="simpanPic()">Simpan</button>
+    <p class="muted" id="loginmsg"></p>
+  </div>
+  <div id="app"></div>
+</main>
+<script>
+const KODE = String((function(){var u=new URLSearchParams(location.search);return u.get('kode')||'';})()).trim().toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,20);
+const MODE = String((function(){var u=new URLSearchParams(location.search);return u.get('mode')||'';})()).replace(/[^a-z]/g,'');
+const BASE = location.origin + location.pathname;
+let pic = null;
+let kodeAktif = KODE;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}}
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function init(){
+  if(MODE==='demo'){return demo();}
+  try{pic=JSON.parse(ls('esi_pic')||'null')}catch(e){pic=null}
+  if(!pic){return tampilLogin();}
+  $('picinfo').innerHTML='Petugas: '+esc(pic.nama)+' · <a href="#" style="color:#fff" onclick="gantiPic();return false">ganti</a>';
+  $('login').style.display='none';
+  if(!kodeAktif){ return formManual(); }
+  cek(kodeAktif);
+}
+function formManual(){
+  $('app').innerHTML='<div class="card"><p class="muted">Scan QR di halaman akhir survei karyawan dengan kamera HP.</p>'+
+    '<input id="manual" placeholder="atau ketik kode, mis. ABCD-1234" autocapitalize="characters"><button onclick="cekManual()">Cek kode</button></div>';
+  $('manual').addEventListener('keydown',function(e){if(e.key==='Enter')cekManual();});
+}
+function cekManual(){
+  const k=String($('manual').value||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');
+  if(!k){$('manual').focus();return;}
+  cek(k);
+}
+function cek(k){
+  kodeAktif=k;
+  $('app').innerHTML='<div class="card"><div class="kode">'+esc(k)+'</div><p class="muted" id="msg">Mengecek kode…</p><div id="res"></div>'+
+    '<button class="sekunder" onclick="kodeAktif=\'\';formManual()" style="margin-top:14px;background:#fff;color:#3C1A5B;border:2px solid #7A429D">Cek kode lain</button></div>';
+  google.script.run.withSuccessHandler(tampilCek).withFailureHandler(gagal).cekKode(k);
+}
+function tampilLogin(){
+  $('login').style.display='block';
+  google.script.run.withSuccessHandler(function(list){
+    $('nama').innerHTML='<option value="">– Pilih nama –</option>'+list.map(n=>'<option>'+esc(n)+'</option>').join('');
+  }).daftarPic();
+}
+function simpanPic(){
+  const nama=$('nama').value, pin=$('pin').value;
+  if(!nama||!pin){$('loginmsg').textContent='Pilih nama dan isi PIN.';return;}
+  google.script.run.withSuccessHandler(function(ok){
+    if(!ok){$('loginmsg').textContent='PIN salah.';return;}
+    ls('esi_pic',JSON.stringify({nama:nama,pin:pin}));$('loginmsg').textContent='';init();
+  }).cekPin(nama,pin);
+}
+function gantiPic(){ls('esi_pic',null);pic=null;$('picinfo').textContent='';$('app').innerHTML='';init();}
+function tampilCek(r){
+  $('msg').textContent='';
+  if(r.status==='VALID'){
+    $('res').innerHTML='<div class="status VALID">✅ KODE VALID</div><button id="btn" onclick="doKlaim()">Klaim &amp; serahkan voucher</button>';
+  } else tampilHasil(r);
+}
+function doKlaim(){
+  $('btn').disabled=true;$('btn').textContent='Menyimpan…';
+  google.script.run.withSuccessHandler(tampilHasil).withFailureHandler(gagal).klaim(kodeAktif,pic.nama,pic.pin);
+}
+function tampilHasil(r){
+  const map={'VALID':['✅ BERHASIL – serahkan voucher','Klaim tercatat.'],
+    'DOBEL':['❌ SUDAH DIKLAIM','Diklaim '+(r.waktu||'')+' oleh '+(r.pic||'')+'. Jangan berikan voucher.'],
+    'TIDAK DIKENAL':['⚠ KODE TIDAK DIKENAL','Kode tidak ada di daftar resmi. Jangan berikan voucher; hubungi HRBP.'],
+    'PIN SALAH':['❌ PIN SALAH','Masuk ulang sebagai petugas.']};
+  const m=map[r.status]||[r.status,''];
+  $('res').innerHTML='<div class="status '+r.status.replace(/ /g,'')+'">'+m[0]+'</div><p class="muted">'+esc(m[1])+'</p>';
+  if(r.status==='PIN SALAH'){gantiPic();}
+}
+function gagal(e){$('res').innerHTML='<div class="status DOBEL">Gagal terhubung</div><p class="muted">'+esc(e.message||e)+'</p>';}
+function demo(){
+  $('picinfo').textContent='Mode demo – contoh QR halaman akhir survei';
+  $('app').innerHTML='<div class="card"><p class="muted">Scan salah satu QR dengan kamera HP (yang sudah login sebagai PIC). Scan QR yang sama dua kali untuk melihat status SUDAH DIKLAIM.</p><div class="grid" id="g"></div></div>';
+  google.script.run.withSuccessHandler(function(list){
+    list.forEach(function(k){
+      const d=document.createElement('div');d.className='qr';d.innerHTML='<div></div>'+esc(k);$('g').appendChild(d);
+      new QRCode(d.firstChild,{text:BASE+'?kode='+encodeURIComponent(k),width:150,height:150});
+    });
+  }).kodeDemo();
+}
+init();
+</script>
+</body>
+</html>
